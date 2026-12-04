@@ -4,9 +4,10 @@
 
 Anlagenschema im Stil des Bosch-HMI-800 für die Luft-Wasser-Wärmepumpe **Buderus Logatherm WLW186i** (Bosch-Schwestermodell: Compress 5800i/6800i AW), ausgelesen über [EMS-ESP](https://emsesp.org).
 
-- links die Werte der Außeneinheit, rechts die der Inneneinheit, in der Mitte das Schema mit Kältemittelkreis, Heizkreis, Warmwasserspeicher
+- links die Werte der Außeneinheit, rechts die der Inneneinheit, in der Mitte das Schema mit Primärkreis (Wärmeträger, PC0), Heizkreis, Warmwasserspeicher
 - Verdichter dreht sich nach Drehzahl, Leitungen zeigen die Fließrichtung, Abtauen (4-Wege-Ventil) und geschätzte Vereisung werden angezeigt
 - Spreizung und Durchfluss von Primär- und Heizkreis, im Warmwasserbetrieb passend ausgeblendet
+- Drehzahl der Wärmeträgerpumpe PC0, Pumpensolldruck PC1 und Beimischung im Puffer (Hydraulische Weiche/TP70)
 - E-Heizer (Heizstab) in der Inneneinheit: glüht bei Betrieb und zeigt die Leistung in kW. Die Leitungen laufen auch dann, wenn nur der Heizstab heizt. In der Spalte Inneneinheit stehen Zweck, Leistung, Stufe und der Stromverbrauch.
 - Farben folgen deinem Theme, ein Klick auf einen Wert öffnet die Entität
 
@@ -50,7 +51,7 @@ entities:                    # abweichende Entitäten, nur die nötigen angeben
 
 Heißt eine Entität bei dir anders, steht an der Stelle „–“. Dann in *Entwicklerwerkzeuge → Zustände* nach `boiler_` filtern und den Schlüssel unter `entities:` überschreiben.
 
-**Aus EMS-ESP (Standardnamen):** `outdoor`, `outdoor_damped` (`sensor.thermostat_dampedoutdoortemp`), `pressure`, `el_power`, `flow`, `ret`, `flow_rate`, `target_flow`, `dhw_actual`, `dhw_set`, `valve3`, `dhw_charging`, `heating_active`, `comp_on`, `comp_speed`, `activity`, `fan`, `tr1`, `ph1`, `tr3`, `tr6`, `hp4way`, `pc0flow`, `tc3`, `tc1`, `tc0`, `tl2`, `ta4`, `pan_heater`, `aux_heater`, `aux_level`, `aux_step1`, `aux_step2`, `aux_step3`, `aux_energy`
+**Aus EMS-ESP (Standardnamen):** `outdoor`, `outdoor_damped` (`sensor.thermostat_dampedoutdoortemp`), `pressure`, `el_power`, `flow`, `ret`, `flow_rate`, `target_flow`, `dhw_actual`, `dhw_set`, `valve3`, `dhw_charging`, `heating_active`, `comp_on`, `comp_speed`, `activity`, `fan`, `tr1`, `ph1`, `tr3`, `tr6`, `hp4way`, `pc0flow`, `circ_spd` (`sensor.boiler_hpcircspd`), `pc1_press` (`number.boiler_hpsetdiffpress`), `tc3`, `tc1`, `tc0`, `tl2`, `ta4`, `pan_heater`, `aux_heater`, `aux_level`, `aux_step1`, `aux_step2`, `aux_step3`, `aux_energy`
 
 Der E-Heizer ist auf einen Heizstab mit 9 kW in drei Stufen à 3 kW ausgelegt (WLW186i mit TP70). Die Leistung kommt aus `aux_level` (100 % = 9 kW), sonst aus den Stufenschaltern `aux_step1` bis `aux_step3`. Fehlen diese Entitäten, bleibt der E-Heizer auf „Aus“, solange `aux_heater` nicht „Heizen“ oder „Warmwasser“ meldet.
 
@@ -60,7 +61,7 @@ Der E-Heizer ist auf einen Heizstab mit 9 kW in drei Stufen à 3 kW ausgelegt (W
 |---|---|---|
 | `heat_power` | Heizleistung | Durchfluss Heizkreis × 1,163 × (Vorlauf − Rücklauf) |
 | `cop` | Arbeitszahl gesamt | Wärmemenge ÷ Strom aus `boiler_nrgtotal` / `boiler_metertotal` |
-| `pc0flow_calc` | Durchfluss Kältemittel, mit „≈“ | Kennlinie der Primärkreispumpe aus `boiler_hpcircspd` |
+| `pc0flow_calc` | Durchfluss Primärkreis (PC0), mit „≈“ | Kennlinie der Primärkreispumpe aus `boiler_hpcircspd` |
 
 Die Kennlinie der Primärkreispumpe wurde an einer WLW186i-7 mit TP70 ermittelt. Im Heizbetrieb gilt seit v1.1.3 max(min(18,6 × %, 126 + 15,9 × %), −486 + 23,9 × %): unten proportional (35 % ≈ 651 l/h, 41 % ≈ 763 l/h), ab 47 % die mit `pc0flow` gemessene Gerade. Bestätigt durch Messwerte von `pc0flow` (46–85 %), die Wärmebilanz der Wärmepumpe und die Beimischung im Puffer (Unsicherheit ca. ±3 %). Bei anderen Größen ist der „≈“-Wert nur eine Näherung.
 
@@ -78,6 +79,20 @@ entities:
 
 - Ohne Eintrag zeigt die Karte wie bisher die EMS-Werte `flow` und `ret`.
 - Hinter Vor- und Rücklauf steht, woher der Wert kommt: „Fühler“ oder „EMS“. Spreizung und berechnete Heizleistung nutzen dieselbe Quelle.
+
+## Beimischung im Puffer
+
+Der Puffer (TP70) trennt Primärkreis (PC0) und Heizkreis (PC1) hydraulisch. Fördert PC1 mehr als PC0, mischt sich Rücklauf in den Vorlauf der Fußbodenheizung. Die Karte zeigt dafür in der Spalte Inneneinheit:
+
+```
+Beimischung = (TC3 − Vorlauf Heizkreis) − (TC0 − Rücklauf Heizkreis)
+```
+
+- **ab +0,5 K „Beimischung“** (gelb, ab 1,5 K rot): PC1 > PC0
+- **ab −0,5 K „Rückströmung“** (blau): PC0 > PC1, Vorlauf strömt direkt zurück zur Wärmepumpe
+- dazwischen „ausgeglichen“ (grün); im Warmwasserbetrieb, beim Abtauen und bei Verdichter aus kein Wert
+
+Die Karte rechnet das selbst, sobald `hk_flow_ext` und `hk_ret_ext` eingetragen sind. Eine eigene Entität (Standard `sensor.wp_beimischung_puffer`, in K) hat Vorrang, zum Beispiel ein Template-Sensor mit Fühler-Offsets. `mixing: ""` schaltet die eigene Entität ab.
 - Sind beide Heizkreis-Fühler eingetragen und hat einer gerade keinen Wert, nehmen beide die EMS-Werte („EMS (Fühler ausgefallen)“). So wird die Spreizung nie aus zwei verschiedenen Messstellen gemischt.
 - Die Zeile „Warmwasser Ausgang“ erscheint nur, wenn `dhw_out` eingetragen ist.
 

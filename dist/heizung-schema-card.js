@@ -9,6 +9,10 @@
  * Ersatzwerte: Fehlen die Entitäten heat_power, cop oder pc0flow_calc, berechnet die Karte sie selbst aus den
  * EMS-ESP-Standardentitäten. Ohne Entität bleiben icing/icing_status ("Aus") und pv_status (Feld ausgeblendet).
  *
+ * v1.1.4 – PC0-Drehzahl (Wärmeträgerpumpe) wird angezeigt: eigene Zeile in der Spalte Außeneinheit und im Schema neben
+ *   dem Primärkreis. Neu in der Spalte Inneneinheit: PC1-Pumpensolldruck (number.boiler_hpsetdiffpress) und Beimischung
+ *   im Puffer (optional `mixing`, sonst aus TC3/TC0 und den eigenen Fühlern berechnet). Beschriftung korrigiert:
+ *   TC1/TC0 und der Kreis zwischen Außen- und Inneneinheit führen Heizwasser (Wärmeträger), kein Kältemittel.
  * v1.1.3 – PC0-Kennlinie im Heizbetrieb unten proportional: max(min(18,6 × %, 126 + 15,9 × %), −486 + 23,9 × %)
  *   (35 % ≈ 651 statt 682 l/h, 41 % ≈ 763 statt 778; ab 47 % unverändert). Bestätigt durch Wärmebilanz und Beimischung im Puffer.
  * v1.1.2 – PC0-Kennlinie im Heizbetrieb durchgehend linear: max(126 + 15,9 × %, −486 + 23,9 × %) für alle Drehzahlen
@@ -70,6 +74,9 @@ const HSC_DEFAULT_ENTITIES = {
   nrg_heat: "sensor.boiler_nrgheat",
   meter_heat: "sensor.boiler_meterheat",
   circ_spd: "sensor.boiler_hpcircspd",
+  pc1_press: "number.boiler_hpsetdiffpress",
+  // Beimischung im Puffer in K: (TC3 − VL Heizkreis) − (TC0 − RL Heizkreis); fehlt die Entität, rechnet die Karte selbst
+  mixing: "sensor.wp_beimischung_puffer",
   // optionale eigene Fühler – leer = EMS-Werte (flow/ret) verwenden
   hk_flow_ext: "",
   hk_ret_ext: "",
@@ -164,6 +171,13 @@ class HeizungSchemaCard extends HTMLElement {
         : Math.max(Math.min(18.6 * sp, 126 + 15.9 * sp), -486 + 23.9 * sp);
       return { v: Math.round(f), unit: "L/h" };
     }
+    if (key === "mixing") {
+      // Nur mit eigenen Heizkreis-Fühlern aussagekräftig (der EMS-Rücklauf ist praktisch TC0)
+      if (this._hk("flow") !== "hk_flow_ext" || this._hk("ret") !== "hk_ret_ext") return null;
+      const t3 = g("tc3"), t0 = g("tc0"), vl = g("hk_flow_ext"), rl = g("hk_ret_ext");
+      if (t3 === null || t0 === null || vl === null || rl === null) return null;
+      return { v: Math.round(((t3 - vl) - (t0 - rl)) * 10) / 10, unit: "K" };
+    }
     return null;
   }
   _isOn(key) {
@@ -244,6 +258,15 @@ class HeizungSchemaCard extends HTMLElement {
     const pcc = this._num("pc0flow_calc");
     const flowPrim = pc0 !== null && pc0 > 0 ? this._fmt("pc0flow", 0, "L/h")
       : (pcc !== null ? "≈ " + this._fmt("pc0flow_calc", 0, "L/h") : "k. A.");
+    // PC0-Drehzahl (Wärmeträgerpumpe) und Beimischung im Puffer
+    const pc0spd = this._num("circ_spd");
+    const pc0spdTxt = pc0spd !== null ? Math.round(pc0spd) + " %" : "–";
+    const mixV = this._num("mixing");
+    const mixValid = mixV !== null && !dhwActive && !defrost && compOn;
+    const mixTxt = dhwActive ? wwHint : (defrost ? "– (Abtauen)" : (!compOn ? "– (Verdichter aus)"
+      : (mixV === null ? "–" : mixV.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " K"
+        + (mixV >= 0.5 ? " · Beimischung" : (mixV <= -0.5 ? " · Rückströmung" : " · ausgeglichen")))));
+    const mixColor = !mixValid ? "#9e9e9e" : (mixV >= 1.5 ? "#ef5350" : (mixV >= 0.5 ? "#fdd835" : (mixV <= -0.5 ? "#42a5f5" : "#4cc38a")));
     const pvRaw = this._txt("pv_status");
     const pvTxt = HSC_PV_TEXT[pvRaw] || pvRaw;
     const actColor = defrost ? "#ffa726" : (compOn ? "#4cc38a" : "var(--secondary-text-color)");
@@ -267,7 +290,7 @@ class HeizungSchemaCard extends HTMLElement {
       ["Verdichterstatus", compOn ? "Ein" : "Aus", "comp_on"],
       ["Kompressordrehzahl", this._fmt("comp_speed", 0, "%"), "comp_speed"],
       ["Kältemittel (flüssig) (TR3)", this._fmt("tr3", 1), "tr3"],
-      ["Kältemittelvorlauf TC1", this._fmt("tc1", 1), "tc1"],
+      ["Wärmeträgervorlauf (TC1)", this._fmt("tc1", 1), "tc1"],
       ["Kompressortemperatur (TR1)", this._fmt("tr1", 1), "tr1"],
       ["Hochdrucktemperatur (PH1)", this._fmt("ph1", 1), "ph1"],
     ].map((r, i) => {
@@ -292,7 +315,9 @@ class HeizungSchemaCard extends HTMLElement {
       this._row("mdi:thermometer-chevron-up", `Heizkreis Vorlauf · ${this._src("flow")}`, this._fmt(hkF), hkF, "#ef5350"),
       this._row("mdi:thermometer-chevron-down", `Heizkreis Rücklauf · ${this._src("ret")}`, this._fmt(hkR), hkR, "#42a5f5"),
       this._row("mdi:arrow-expand-vertical", "Spreizung Heizkreis (VL – RL)", spread, hkF, dhwActive ? "#9e9e9e" : "#ffa726"),
-      this._row("mdi:water-sync", "Durchfluss Heizwasser", flowHK, "flow_rate", dhwActive ? "#9e9e9e" : "#26c6da"),
+      this._row("mdi:water-sync", "Durchfluss Heizwasser (PC1)", flowHK, "flow_rate", dhwActive ? "#9e9e9e" : "#26c6da"),
+      this._s("pc1_press") ? this._row("mdi:gauge", "PC1 Pumpensolldruck", this._fmt("pc1_press", 0, "mbar"), "pc1_press", "#26c6da") : "",
+      this._s("mixing") || this._ent.hk_flow_ext ? this._row("mdi:call-merge", "Beimischung Puffer", mixTxt, this._s("mixing") ? "mixing" : "tc3", mixColor) : "",
       this._row("mdi:thermometer-lines", "HK1 Soll-Vorlauf", this._fmt("target_flow"), "target_flow", "#ef5350"),
       this._row("mdi:water-boiler", "Warmwasser Ist", this._fmt("dhw_actual"), "dhw_actual", "#42a5f5"),
       this._ent.dhw_out ? this._row("mdi:water-thermometer", "Warmwasser Ausgang · Fühler", this._fmt("dhw_out"), "dhw_out", "#ef5350") : "",
@@ -310,10 +335,11 @@ class HeizungSchemaCard extends HTMLElement {
       this._row("mdi:snowflake-thermometer", "TR3 Kältemittel flüssig", this._fmt("tr3"), "tr3", "#26c6da"),
       this._row("mdi:thermometer-high", "TR6 Kompressorausgang", this._fmt("tr6"), "tr6", "#ef5350"),
       this._row("mdi:heat-wave", "TC3 Kondensator", this._fmt("tc3"), "tc3", "#ef5350"),
-      this._row("mdi:thermometer-chevron-up", "TC1 Kältemittelvorlauf", this._fmt("tc1"), "tc1", "#ef5350"),
-      this._row("mdi:thermometer-chevron-down", "TC0 Kältemittelrücklauf", this._fmt("tc0"), "tc0", "#42a5f5"),
+      this._row("mdi:thermometer-chevron-up", "TC1 Wärmeträgervorlauf", this._fmt("tc1"), "tc1", "#ef5350"),
+      this._row("mdi:thermometer-chevron-down", "TC0 Wärmeträgerrücklauf", this._fmt("tc0"), "tc0", "#42a5f5"),
       this._row("mdi:arrow-expand-vertical", "Spreizung Primärkreis (TC3–TC0)", spreadPrim, "tc3", "#ffa726"),
-      this._row("mdi:water-sync", "Durchfluss Kältemittel", flowPrim, "pc0flow_calc", "#26c6da"),
+      this._row("mdi:pump", "PC0 Wärmeträgerpumpe", pc0spdTxt, "circ_spd", "#26c6da"),
+      this._row("mdi:water-sync", "Durchfluss Primärkreis (PC0)", flowPrim, "pc0flow_calc", "#26c6da"),
       this._row("mdi:weather-windy", "TL2 Lufteintritt", this._fmt("tl2"), "tl2", "#42a5f5"),
       this._row("mdi:snowflake", "TA4 Kondensatwanne", this._fmt("ta4"), "ta4", "#26c6da"),
       this._row("mdi:snowflake-alert", "Vereisung Verdampfer", icingTxt, "icing", icingColor),
@@ -426,10 +452,10 @@ class HeizungSchemaCard extends HTMLElement {
         </g>
         <text x="127" y="275" text-anchor="middle" class="t-sub" font-size="13">Verdichter / Verdampfer</text>
 
-        <!-- Kältemittelkreis: Vorlauf (heiß) außen → innen, Rücklauf innen → außen -->
+        <!-- Primärkreis (Heizwasser/Wärmeträger, PC0): Vorlauf außen → innen, Rücklauf innen → außen; beim Abtauen fließt die Wärme zurück -->
         <path d="${defrost ? "M405 160 H235" : "M235 160 H405"}" class="${cls(compOn || defrost, "red")}"/>
         <path d="${defrost ? "M235 235 H405" : "M405 235 H235"}" class="${cls(compOn || defrost, "blue")}"/>
-        <text x="320" y="187" text-anchor="middle" class="t-sub" font-size="12.5">Kältemittelkreis${defrost ? " (Umkehr)" : ""}</text>
+        <g class="click" data-entity="${e("circ_spd")}"><text x="320" y="187" text-anchor="middle" class="t-sub" font-size="12.5">${defrost ? "Primärkreis (Abtauen)" : "Primärkreis"} · PC0 <tspan style="fill:var(--primary-text-color);font-weight:700">${pc0spdTxt}</tspan></text></g>
         <g class="click" data-entity="${e("tc3")}"><text x="320" y="206" text-anchor="middle" class="t-sub" font-size="13">Spreizung TC3−TC0 <tspan style="fill:var(--primary-text-color);font-weight:700">${spreadPrim}</tspan></text></g>
         <g class="click" data-entity="${e("pc0flow_calc")}"><text x="320" y="226" text-anchor="middle" class="t-sub" font-size="14">Durchfluss <tspan style="fill:var(--primary-text-color);font-weight:700">${flowPrim}</tspan></text></g>
         <!-- Seite Außeneinheit: TC3 (Kondensatorausgang) und TC0 – Grundlage der Spreizung -->
