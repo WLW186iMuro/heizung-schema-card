@@ -13,6 +13,7 @@
  *   dem Primärkreis. Neu in der Spalte Inneneinheit: PC1-Pumpensolldruck (number.boiler_hpsetdiffpress) und Beimischung
  *   im Puffer (optional `mixing`, sonst aus TC3/TC0 und den eigenen Fühlern berechnet). Beschriftung korrigiert:
  *   TC1/TC0 und der Kreis zwischen Außen- und Inneneinheit führen Heizwasser (Wärmeträger), kein Kältemittel.
+ *   Arbeitszahl nur noch oben im Schema, nicht mehr doppelt in der Spalte Inneneinheit.
  * v1.1.3 – PC0-Kennlinie im Heizbetrieb unten proportional: max(min(18,6 × %, 126 + 15,9 × %), −486 + 23,9 × %)
  *   (35 % ≈ 651 statt 682 l/h, 41 % ≈ 763 statt 778; ab 47 % unverändert). Bestätigt durch Wärmebilanz und Beimischung im Puffer.
  * v1.1.2 – PC0-Kennlinie im Heizbetrieb durchgehend linear: max(126 + 15,9 × %, −486 + 23,9 × %) für alle Drehzahlen
@@ -311,7 +312,6 @@ class HeizungSchemaCard extends HTMLElement {
       this._row("mdi:gauge", "Anlagendruck", this._fmt("pressure", 2), "pressure", "#42a5f5"),
       this._row("mdi:radiator", "Heizleistung", this._fmt("heat_power", 2), "heat_power", "#ffa726"),
       this._row("mdi:flash", "Stromaufnahme", this._fmt("el_power", 0), "el_power", "#fdd835"),
-      this._row("mdi:chart-line", "Arbeitszahl gesamt", this._fmt("cop", 2, ""), "cop", "#4cc38a"),
       this._row("mdi:thermometer-chevron-up", `Heizkreis Vorlauf · ${this._src("flow")}`, this._fmt(hkF), hkF, "#ef5350"),
       this._row("mdi:thermometer-chevron-down", `Heizkreis Rücklauf · ${this._src("ret")}`, this._fmt(hkR), hkR, "#42a5f5"),
       this._row("mdi:arrow-expand-vertical", "Spreizung Heizkreis (VL – RL)", spread, hkF, dhwActive ? "#9e9e9e" : "#ffa726"),
