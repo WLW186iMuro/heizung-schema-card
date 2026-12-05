@@ -7,6 +7,7 @@ Anlagenschema im Stil des Bosch-HMI-800 für die Luft-Wasser-Wärmepumpe **Buder
 - links die Werte der Außeneinheit, rechts die der Inneneinheit, in der Mitte das Schema mit Primärkreis (Wärmeträger, PC0), Heizkreis, Warmwasserspeicher
 - Verdichter dreht sich nach Drehzahl, Leitungen zeigen die Fließrichtung, Abtauen (4-Wege-Ventil) und geschätzte Vereisung werden angezeigt
 - Spreizung und Durchfluss von Primär- und Heizkreis, im Warmwasserbetrieb passend ausgeblendet
+- Primärkreis-Spreizung als **TC1 − TC0**: Darauf regelt die WP die Pumpe PC0, auch wenn die Einstellung in der Anlage „Temp.diff. TC3/TC0“ heißt. TC3 zeigt im Heizbetrieb 0,3–0,5 K weniger.
 - Drehzahl der Wärmeträgerpumpe PC0, Pumpensolldruck PC1 und Beimischung im Puffer (Hydraulische Weiche/TP70)
 - E-Heizer (Heizstab) in der Inneneinheit: glüht bei Betrieb und zeigt die Leistung in kW. Die Leitungen laufen auch dann, wenn nur der Heizstab heizt. In der Spalte Inneneinheit stehen Zweck, Leistung, Stufe und der Stromverbrauch.
 - Farben folgen deinem Theme, ein Klick auf einen Wert öffnet die Entität
@@ -85,7 +86,7 @@ entities:
 Der Puffer (TP70) trennt Primärkreis (PC0) und Heizkreis (PC1) hydraulisch. Fördert PC1 mehr als PC0, mischt sich Rücklauf in den Vorlauf der Fußbodenheizung. Die Karte zeigt dafür in der Spalte Inneneinheit:
 
 ```
-Beimischung = (TC3 − Vorlauf Heizkreis) − (TC0 − Rücklauf Heizkreis)
+Beimischung = (TC1 − Vorlauf Heizkreis) − (TC0 − Rücklauf Heizkreis)
 ```
 
 - **ab +0,5 K „Beimischung“** (gelb, ab 1,5 K rot): PC1 > PC0
