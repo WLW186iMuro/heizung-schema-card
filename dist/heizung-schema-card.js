@@ -16,6 +16,9 @@
  *   Arbeitszahl nur noch oben im Schema, nicht mehr doppelt in der Spalte Inneneinheit.
  *   Primärkreis-Spreizung jetzt TC1 − TC0 statt TC3 − TC0: Darauf regelt die WP die Pumpe PC0 (getestet 05.12.2026, Soll
  *   3,5 K → TC1 − TC0 = 3,5 K, TC3 − TC0 = 3,0 K). TC3 zeigt im Heizbetrieb 0,3–0,5 K weniger als die echte Austrittstemperatur.
+ *   PC0-Kennlinie im Heizbetrieb: unter 44,5 % 18,0 × %, ab 44,5 % max(126 + 15,9 × %, −486 + 23,9 × %)
+ *   (30 % ≈ 540, 35 % ≈ 630, 41 % ≈ 738 statt 763, 45 % ≈ 842, ab 45 % unverändert). Grundlage: Auswertung 21.11.–06.12.2026
+ *   mit Wärmebilanz der WP und Wärmebilanz über die Heizkreis-Fühler, oben am pc0flow-Messwert abgeglichen.
  * v1.1.3 – PC0-Kennlinie im Heizbetrieb unten proportional: max(min(18,6 × %, 126 + 15,9 × %), −486 + 23,9 × %)
  *   (35 % ≈ 651 statt 682 l/h, 41 % ≈ 763 statt 778; ab 47 % unverändert). Bestätigt durch Wärmebilanz und Beimischung im Puffer.
  * v1.1.2 – PC0-Kennlinie im Heizbetrieb durchgehend linear: max(126 + 15,9 × %, −486 + 23,9 × %) für alle Drehzahlen
@@ -163,15 +166,16 @@ class HeizungSchemaCard extends HTMLElement {
     }
     if (key === "pc0flow_calc") {
       // Kennlinie der Primärkreispumpe aus der Pumpendrehzahl (an einer WLW186i-7 mit TP70 ermittelt).
-      // Heizen (Stand 25.11.2026): max(min(18,6 × %, 126 + 15,9 × %), −486 + 23,9 × %), Übergang bei 46,7 %, Knick bei ca. 77 %;
-      // unten bestätigt durch Wärmebilanz und Beimischung im Puffer (35 % ≈ 650, 41 % ≈ 760 l/h), oben durch pc0flow-Messwerte 46–85 %.
+      // Heizen (Stand 06.12.2026): unter 44,5 % 18,0 × %, ab 44,5 % max(126 + 15,9 × %, −486 + 23,9 × %) (Knick bei ca. 77 %);
+      // unten bestätigt durch zwei Wärmebilanzen (35 % ≈ 640, 41 % ≈ 740 l/h), oben durch pc0flow-Messwerte 46–85 %.
+      // Zwischen 44 und 45 % springt der gemessene Durchfluss um ca. 50 l/h.
       // Warmwasser: max(−78 + 17,5 × %, −583 + 23,9 × %); dort fließt bei gleicher Drehzahl ca. 10 % weniger (Speicherwendel).
       const sp = g("circ_spd");
       if (sp === null) return null;
       if (sp <= 0) return { v: 0, unit: "L/h" };
       const f = this._isOn("valve3")
         ? Math.max(0, -78 + 17.5 * sp, -583 + 23.9 * sp)
-        : Math.max(Math.min(18.6 * sp, 126 + 15.9 * sp), -486 + 23.9 * sp);
+        : sp < 44.5 ? 18.0 * sp : Math.max(126 + 15.9 * sp, -486 + 23.9 * sp);
       return { v: Math.round(f), unit: "L/h" };
     }
     if (key === "mixing") {
