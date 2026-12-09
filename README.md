@@ -64,7 +64,7 @@ Der E-Heizer ist auf einen Heizstab mit 9 kW in drei Stufen à 3 kW ausgelegt (W
 | `cop` | Arbeitszahl gesamt | Wärmemenge ÷ Strom aus `boiler_nrgtotal` / `boiler_metertotal` |
 | `pc0flow_calc` | Durchfluss Primärkreis (PC0), mit „≈“ | Kennlinie der Primärkreispumpe aus `boiler_hpcircspd` |
 
-Die Kennlinie der Primärkreispumpe wurde an einer WLW186i-7 mit TP70 ermittelt. Im Heizbetrieb gilt seit v1.1.5 unter 44,5 % Drehzahl max(18,0 × %, min(680, 558 + 61 × (% − 31))), darüber max(126 + 15,9 × %, −486 + 23,9 × %): 30–31 % proportional, zwischen 32 und 37 % ein fast konstanter Durchfluss von ~680 l/h (die Pumpe springt dort; bestätigt über die Beimischung im Puffer), 41 % ≈ 738 l/h, ab 45 % die mit `pc0flow` gemessene Gerade (45 % ≈ 842, 47 % ≈ 873 l/h). Bestätigt durch Messwerte von `pc0flow` (46–85 %), die Wärmebilanz der Wärmepumpe und die Wärmebilanz über eigene Heizkreis-Fühler (mittlere Abweichung ca. 1,6 %). Bei anderen Größen ist der „≈“-Wert nur eine Näherung.
+Die Kennlinie der Primärkreispumpe wurde an einer WLW186i-7 mit TP70 ermittelt. Im Heizbetrieb gilt seit v1.1.6 unter 44,5 % Drehzahl max(18,0 × %, min(568 + 46,5 × (% − 30), max(720, 300 + 11,5 × %))), darüber max(126 + 15,9 × %, −486 + 23,9 × %): 30 % ≈ 568, 32 % ≈ 661, 34–37 % ≈ 720, 40 % ≈ 760, 44 % ≈ 806 l/h, ab 45 % die mit `pc0flow` gemessene Gerade (45 % ≈ 842, 50 % ≈ 921 l/h). Unten aus der Wärmebilanz TC1 (am `pc0flow`-Messwert oberhalb 48 % abgeglichen, Faktor 1,073). Bestätigt durch Messwerte von `pc0flow` (46–85 %), die Wärmebilanz der Wärmepumpe und die Wärmebilanz über eigene Heizkreis-Fühler (mittlere Abweichung ca. 1,6 %). Bei anderen Größen ist der „≈“-Wert nur eine Näherung.
 
 ## Eigene Fühler (optional)
 

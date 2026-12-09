@@ -9,6 +9,10 @@
  * Ersatzwerte: Fehlen die Entitäten heat_power, cop oder pc0flow_calc, berechnet die Karte sie selbst aus den
  * EMS-ESP-Standardentitäten. Ohne Entität bleiben icing/icing_status ("Aus") und pv_status (Feld ausgeblendet).
  *
+ * v1.1.6 – PC0-Kennlinie im Heizbetrieb unter 44,5 % um 5–7 % angehoben: max(18,0 × %, min(568 + 46,5 × (% − 30), max(720, 300 + 11,5 × %))),
+ *   also 30 % ≈ 568, 35 % ≈ 720, 40 % ≈ 760, 44 % ≈ 806 l/h. Grundlage 05.–08.12.2026 (488 ruhige Werte, alle Spreizungen):
+ *   Wärmebilanz TC1 × 1,073 (Faktor aus pc0flow 48–70 %); bei 49,5 % bestätigt (Messung 909, Formel 913). Die Beimischungs-
+ *   Referenz ist verzerrt (Anzeige 0 bei PC0 ≈ 1,1 × PC1) und wird nicht mehr verwendet.
  * v1.1.5 – PC0-Kennlinie im Heizbetrieb zwischen 31 und 38 % angehoben: unter 44,5 % max(18,0 × %, min(680, 558 + 61 × (% − 31))),
  *   also 32 % ≈ 619, 33–37 % ≈ 680 l/h (vorher 576–666). Grundlage 05.–07.12.2026 (300 ruhige Werte, Spreizung 3,5/3,7 K):
  *   Beimischung ≈ 0 bei PC1 ≈ 660–670 l/h und Wärmebilanz ×1,075 (~720 l/h); die Pumpe springt bei 32–33 % auf fast konstanten Durchfluss.
@@ -169,7 +173,7 @@ class HeizungSchemaCard extends HTMLElement {
     }
     if (key === "pc0flow_calc") {
       // Kennlinie der Primärkreispumpe aus der Pumpendrehzahl (an einer WLW186i-7 mit TP70 ermittelt).
-      // Heizen (Stand 07.12.2026): unter 44,5 % max(18,0 × %, min(680, 558 + 61 × (% − 31))) – Plateau ~680 l/h bei 33–37 % –,
+      // Heizen (Stand 09.12.2026): unter 44,5 % max(18,0 × %, min(568 + 46,5 × (% − 30), max(720, 300 + 11,5 × %))) – ~720 l/h bei 34–37 % –,
       // ab 44,5 % max(126 + 15,9 × %, −486 + 23,9 × %) (Knick bei ca. 77 %);
       // unten bestätigt durch zwei Wärmebilanzen (35 % ≈ 640, 41 % ≈ 740 l/h), oben durch pc0flow-Messwerte 46–85 %.
       // Zwischen 44 und 45 % springt der gemessene Durchfluss um ca. 50 l/h.
@@ -179,7 +183,7 @@ class HeizungSchemaCard extends HTMLElement {
       if (sp <= 0) return { v: 0, unit: "L/h" };
       const f = this._isOn("valve3")
         ? Math.max(0, -78 + 17.5 * sp, -583 + 23.9 * sp)
-        : sp < 44.5 ? Math.max(18.0 * sp, Math.min(680, 558 + 61 * (sp - 31))) : Math.max(126 + 15.9 * sp, -486 + 23.9 * sp);
+        : sp < 44.5 ? Math.max(18.0 * sp, Math.min(568 + 46.5 * (sp - 30), Math.max(720, 300 + 11.5 * sp))) : Math.max(126 + 15.9 * sp, -486 + 23.9 * sp);
       return { v: Math.round(f), unit: "L/h" };
     }
     if (key === "mixing") {
