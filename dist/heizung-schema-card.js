@@ -9,6 +9,10 @@
  * Ersatzwerte: Fehlen die Entitäten heat_power, cop oder pc0flow_calc, berechnet die Karte sie selbst aus den
  * EMS-ESP-Standardentitäten. Ohne Entität bleiben icing/icing_status ("Aus") und pv_status (Feld ausgeblendet).
  *
+ * v1.1.7 – PC0-Kennlinie im Heizbetrieb durchgehend proportional: 17,0 × % (Affinitätsgesetz, Pumpe Grundfos UPM4 LIN 25-75),
+ *   also 25 % ≈ 425, 30 % ≈ 510, 35 % ≈ 595, 40 % ≈ 680, 50 % ≈ 850 l/h. Grundlage 16.–18.12.2026 (203 ruhige 5-min-Werte):
+ *   Beimischung setzt bei 30 % ab PC1 ≈ 530 l/h ein (Fühlerversatz 0,40 K), Wärmebilanz ohne Beimischung 500–524 l/h,
+ *   pc0flow 50–51 % auf PC1-Skala umgerechnet ≈ 16,8–17,0 × %. Vorher lag die Kennlinie bei 30–45 % 5–15 % zu hoch.
  * v1.1.6 – PC0-Kennlinie im Heizbetrieb unter 44,5 % um 5–7 % angehoben: max(18,0 × %, min(568 + 46,5 × (% − 30), max(720, 300 + 11,5 × %))),
  *   also 30 % ≈ 568, 35 % ≈ 720, 40 % ≈ 760, 44 % ≈ 806 l/h. Grundlage 05.–08.12.2026 (488 ruhige Werte, alle Spreizungen):
  *   Wärmebilanz TC1 × 1,073 (Faktor aus pc0flow 48–70 %); bei 49,5 % bestätigt (Messung 909, Formel 913). Die Beimischungs-
@@ -173,17 +177,16 @@ class HeizungSchemaCard extends HTMLElement {
     }
     if (key === "pc0flow_calc") {
       // Kennlinie der Primärkreispumpe aus der Pumpendrehzahl (an einer WLW186i-7 mit TP70 ermittelt).
-      // Heizen (Stand 09.12.2026): unter 44,5 % max(18,0 × %, min(568 + 46,5 × (% − 30), max(720, 300 + 11,5 × %))) – ~720 l/h bei 34–37 % –,
-      // ab 44,5 % max(126 + 15,9 × %, −486 + 23,9 × %) (Knick bei ca. 77 %);
-      // unten bestätigt durch zwei Wärmebilanzen (35 % ≈ 640, 41 % ≈ 740 l/h), oben durch pc0flow-Messwerte 46–85 %.
-      // Zwischen 44 und 45 % springt der gemessene Durchfluss um ca. 50 l/h.
+      // Heizen (Stand 18.12.2026): 17,0 × % über den ganzen Bereich (Durchfluss proportional zur Drehzahl).
+      // Ermittelt aus dem Einsetzen der Beimischung im Puffer und der Wärmebilanz, bezogen auf den PC1-Wert der WP;
+      // der pc0flow-Messwert der Pumpe (erst ab ca. 900 l/h) liegt ca. 7 % darüber.
       // Warmwasser: max(−78 + 17,5 × %, −583 + 23,9 × %); dort fließt bei gleicher Drehzahl ca. 10 % weniger (Speicherwendel).
       const sp = g("circ_spd");
       if (sp === null) return null;
       if (sp <= 0) return { v: 0, unit: "L/h" };
       const f = this._isOn("valve3")
         ? Math.max(0, -78 + 17.5 * sp, -583 + 23.9 * sp)
-        : sp < 44.5 ? Math.max(18.0 * sp, Math.min(568 + 46.5 * (sp - 30), Math.max(720, 300 + 11.5 * sp))) : Math.max(126 + 15.9 * sp, -486 + 23.9 * sp);
+        : 17.0 * sp;
       return { v: Math.round(f), unit: "L/h" };
     }
     if (key === "mixing") {
