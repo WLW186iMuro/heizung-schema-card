@@ -9,6 +9,9 @@
  * Ersatzwerte: Fehlen die Entitäten heat_power, cop oder pc0flow_calc, berechnet die Karte sie selbst aus den
  * EMS-ESP-Standardentitäten. Ohne Entität bleiben icing/icing_status ("Aus") und pv_status (Feld ausgeblendet).
  *
+ * v1.1.8 – pc0flow-Messwert der Pumpe (ab ca. 900 l/h) wird im Heizbetrieb durch 1,073 geteilt und damit auf die PC1-Skala
+ *   der Kennlinie gebracht. Vorher sprang die Anzeige beim Übergang von „≈“-Kennlinie zu Messwert um ca. 7 % nach oben
+ *   (Rohwert 18,0–18,4 × % bei 48–56 %, Auswertung 18.–20.12.2026). Im Warmwasserbetrieb bleibt der Rohwert.
  * v1.1.7 – PC0-Kennlinie im Heizbetrieb durchgehend proportional: 17,0 × % (Affinitätsgesetz, Pumpe Grundfos UPM4 LIN 25-75),
  *   also 25 % ≈ 425, 30 % ≈ 510, 35 % ≈ 595, 40 % ≈ 680, 50 % ≈ 850 l/h. Grundlage 16.–18.12.2026 (203 ruhige 5-min-Werte):
  *   Beimischung setzt bei 30 % ab PC1 ≈ 530 l/h ein (Fühlerversatz 0,40 K), Wärmebilanz ohne Beimischung 500–524 l/h,
@@ -274,7 +277,9 @@ class HeizungSchemaCard extends HTMLElement {
     const spreadPrim = t1 !== null && t0 !== null ? (t1 - t0).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " K" : "–";
     const pc0 = this._num("pc0flow");
     const pcc = this._num("pc0flow_calc");
-    const flowPrim = pc0 !== null && pc0 > 0 ? this._fmt("pc0flow", 0, "L/h")
+    // pc0flow-Messwert der Pumpe: bei 3-Wege-Ventil Heizen ÷ 1,073 auf die PC1-Skala (wie die Kennlinie 17,0 × % und der Helfer), bei Warmwasser roh.
+    const pc0v = pc0 !== null && pc0 > 0 ? (valve3 ? pc0 : pc0 / 1.073) : null;
+    const flowPrim = pc0v !== null ? Math.round(pc0v).toLocaleString("de-DE") + " L/h"
       : (pcc !== null ? "≈ " + this._fmt("pc0flow_calc", 0, "L/h") : "k. A.");
     // PC0-Drehzahl (Wärmeträgerpumpe) und Beimischung im Puffer
     const pc0spd = this._num("circ_spd");
